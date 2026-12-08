@@ -1,0 +1,1989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PacketFlow: Discrete-Time Markov Chain & Poisson Router Queue Lab</title>
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & DARK NETWORK LAB THEME (Zero External Dependencies)
+       ========================================================================== */
+    :root {
+      --bg-app: #080c14;
+      --bg-panel: #0f1623;
+      --bg-panel-elevated: #151f30;
+      --bg-input: #0a101a;
+      --border-subtle: #1e2d44;
+      --border-bright: #2e4568;
+
+      --text-primary: #f0f4f8;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --accent-cyan: #06b6d4;
+      --accent-cyan-glow: rgba(6, 182, 212, 0.25);
+      --accent-indigo: #6366f1;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-purple: #a855f7;
+
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ==========================================================================
+       HEADER & ATTRIBUTION
+       ========================================================================== */
+    header {
+      background: linear-gradient(180deg, #0d1524 0%, #080c14 100%);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 1rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .brand-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .logo-pulse {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background-color: var(--accent-cyan);
+      box-shadow: 0 0 12px var(--accent-cyan);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.7; }
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, #f8fafc, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .subtitle span {
+      color: var(--accent-cyan);
+      font-weight: 500;
+    }
+
+    .author-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(6, 182, 212, 0.1);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #67e8f9;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .author-badge .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent-emerald);
+    }
+
+    /* ==========================================================================
+       MAIN LAYOUT & CONTROLS BAR
+       ========================================================================== */
+    .container {
+      max-width: 1560px;
+      margin: 0 auto;
+      padding: 1rem 1.25rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .toolbar {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 0.85rem 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .group-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin-right: 0.25rem;
+    }
+
+    button {
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.5rem 0.85rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-bright);
+      background: var(--bg-panel-elevated);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    button:hover {
+      border-color: var(--accent-cyan);
+      background: #1b283d;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #06b6d4);
+      border-color: #38bdf8;
+      color: #041019;
+      font-weight: 700;
+    }
+
+    button.primary:hover {
+      filter: brightness(1.08);
+    }
+
+    button.active-mode {
+      background: rgba(99, 102, 241, 0.2);
+      border-color: var(--accent-indigo);
+      color: #c7d2fe;
+    }
+
+    button.preset-btn {
+      font-size: 0.78rem;
+      padding: 0.42rem 0.75rem;
+    }
+
+    /* ==========================================================================
+       SLIDERS & PARAMETER CONTROLS
+       ========================================================================== */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.85rem;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 1rem;
+    }
+
+    .control-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.7rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+    }
+
+    .control-title {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .control-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--accent-cyan);
+      font-size: 0.85rem;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-cyan);
+      cursor: pointer;
+      height: 5px;
+      background: #1e293b;
+      border-radius: 4px;
+    }
+
+    .control-hint {
+      font-size: 0.71rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* ==========================================================================
+       MAIN WORKSPACE GRID: SIMULATION CANVAS + THEORY DASHBOARD
+       ========================================================================== */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 1rem;
+      align-items: start;
+    }
+
+    @media (max-width: 1180px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-header {
+      padding: 0.75rem 1rem;
+      background: var(--bg-panel-elevated);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .panel-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 0.18rem 0.5rem;
+      border-radius: 4px;
+      background: rgba(6, 182, 212, 0.15);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+    }
+
+    .badge.green {
+      background: rgba(16, 185, 129, 0.15);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .badge.amber {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .badge.rose {
+      background: rgba(244, 63, 94, 0.15);
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.35);
+    }
+
+    /* ==========================================================================
+       CANVAS CONTAINERS
+       ========================================================================== */
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      background: radial-gradient(circle at 50% 35%, #111c30 0%, #080d17 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+    }
+
+    .sub-grid-left {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    @media (max-width: 720px) {
+      .sub-grid-left {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ==========================================================================
+       RIGHT DASHBOARD: MATRIX, STATIONARY DIST, LITTLE'S LAW, INVARIANTS
+       ========================================================================== */
+    .right-column {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .matrix-container {
+      padding: 0.85rem;
+      overflow-x: auto;
+    }
+
+    table.matrix-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      text-align: center;
+    }
+
+    table.matrix-table th,
+    table.matrix-table td {
+      padding: 0.45rem 0.35rem;
+      border: 1px solid var(--border-subtle);
+    }
+
+    table.matrix-table th {
+      background: var(--bg-input);
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+
+    table.matrix-table td {
+      transition: background-color 0.2s ease;
+    }
+
+    table.matrix-table tr.active-row th {
+      background: rgba(6, 182, 212, 0.22);
+      color: #67e8f9;
+      border-color: var(--accent-cyan);
+    }
+
+    table.matrix-table td.active-cell {
+      outline: 2px solid var(--accent-amber);
+      outline-offset: -2px;
+      font-weight: 700;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.65rem;
+      padding: 0.85rem;
+    }
+
+    @media (max-width: 480px) {
+      .metrics-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .metric-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0.65rem 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .metric-label {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .metric-sub {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--text-muted);
+    }
+
+    /* Invariant Checker */
+    .invariants-list {
+      padding: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+    }
+
+    .invariant-item {
+      background: var(--bg-input);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-left: 4px solid var(--accent-emerald);
+      border-radius: var(--radius-sm);
+      padding: 0.6rem 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.8rem;
+    }
+
+    .invariant-item.violated {
+      border-color: rgba(244, 63, 94, 0.5);
+      border-left-color: var(--accent-rose);
+    }
+
+    .inv-name {
+      font-weight: 700;
+      color: var(--text-primary);
+      display: block;
+    }
+
+    .inv-formula {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+    }
+
+    .inv-status {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--accent-emerald);
+      white-space: nowrap;
+    }
+
+    /* Event Log */
+    .event-log {
+      padding: 0.65rem 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      background: #060911;
+      border-top: 1px solid var(--border-subtle);
+      max-height: 110px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .log-entry span.tick {
+      color: var(--accent-cyan);
+    }
+
+    .log-entry span.arr {
+      color: var(--accent-emerald);
+    }
+
+    .log-entry span.drop {
+      color: var(--accent-rose);
+    }
+
+    .log-entry span.srv {
+      color: var(--accent-amber);
+    }
+
+    footer {
+      text-align: center;
+      padding: 1rem;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      border-top: 1px solid var(--border-subtle);
+      margin-top: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <!-- ========================================================================
+       HEADER & ATTRIBUTION
+       ======================================================================== -->
+  <header>
+    <div class="brand-group">
+      <div class="title-row">
+        <div class="logo-pulse" aria-hidden="true"></div>
+        <h1>PacketFlow: Poisson &amp; DTMC Router Queue Lab</h1>
+      </div>
+      <p class="subtitle">
+        Grounded in Harchol-Balter <span>Ch. 12 (Poisson Processes)</span> &amp; <span>Ch. 24 (Discrete-Time Markov Chains)</span>, and Lehman/Leighton/Meyer <span>Ch. 6 (State Machine Invariants)</span>
+      </p>
+    </div>
+    <div class="author-badge">
+      <span class="dot" aria-hidden="true"></span>
+      <span>Created by: Simran Singh</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ======================================================================
+         TOP TOOLBAR: PLAYBACK, TOPOLOGY MODE & PRESETS
+         ====================================================================== -->
+    <section class="toolbar" aria-label="Simulation Controls and Presets">
+      <div class="btn-group">
+        <button id="btnTogglePlay" class="primary">⏸ Pause Simulation</button>
+        <button id="btnStepTick" title="Advance exactly 1 discrete time slot Δt">⏭ Step 1 Tick (Δt)</button>
+        <button id="btnReset" title="Reset counters and empirical distribution">↺ Reset Stats</button>
+      </div>
+
+      <div class="btn-group">
+        <span class="group-label">Poisson Topology:</span>
+        <button id="btnModeMerge" class="active-mode" title="Theorem 12.13: Two independent Poisson streams merge into λ = λ1 + λ2">
+          ⇄ Poisson Merging (Thm 12.13)
+        </button>
+        <button id="btnModeSplit" title="Theorem 12.14: Incoming stream splits with probability p and 1-p">
+          ⑂ Poisson Splitting (Thm 12.14)
+        </button>
+      </div>
+
+      <div class="btn-group">
+        <span class="group-label">Presets:</span>
+        <button class="preset-btn" data-preset="balanced">Balanced Web Server (ρ &lt; 1)</button>
+        <button class="preset-btn" data-preset="ddos">Traffic Spike / DDoS Burst (ρ &gt; 1)</button>
+        <button class="preset-btn" data-preset="split">Poisson Splitting Load Balancer</button>
+        <button class="preset-btn" data-preset="memoryless">Memoryless Inspection</button>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         PARAMETER SLIDERS
+         ====================================================================== -->
+    <section class="controls-grid" aria-label="Stochastic Model Parameters">
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-title" id="lblRate1">Stream A Web Rate (λ₁)</span>
+          <span class="control-val" id="valRate1">2.2 pkt/s</span>
+        </div>
+        <input type="range" id="sliderRate1" min="0.2" max="6.0" step="0.2" value="2.2" />
+        <div class="control-hint" id="hintRate1">Exp(λ₁) inter-arrivals</div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-title" id="lblRate2">Stream B API Rate (λ₂)</span>
+          <span class="control-val" id="valRate2">1.8 pkt/s</span>
+        </div>
+        <input type="range" id="sliderRate2" min="0.0" max="6.0" step="0.2" value="1.8" />
+        <div class="control-hint" id="hintRate2">Merged λ = λ₁ + λ₂ = 4.0 pkt/s</div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-title">Router Service Rate (μ)</span>
+          <span class="control-val" id="valMu">5.0 pkt/s</span>
+        </div>
+        <input type="range" id="sliderMu" min="1.0" max="10.0" step="0.2" value="5.0" />
+        <div class="control-hint" id="hintBernoulli">p_arr = 0.200 | p_srv = 0.250 (δ=0.05s)</div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-title">Buffer Capacity (K states)</span>
+          <span class="control-val" id="valK">K = 5 (S₀..S₅)</span>
+        </div>
+        <input type="range" id="sliderK" min="3" max="6" step="1" value="5" />
+        <div class="control-hint">Finite DTMC state space |S| = K + 1</div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-header">
+          <span class="control-title">Simulation Speed</span>
+          <span class="control-val" id="valSpeed">1.0x</span>
+        </div>
+        <input type="range" id="sliderSpeed" min="0.2" max="4.0" step="0.2" value="1.0" />
+        <div class="control-hint" id="hintTickCounter">Discrete Ticks (n): 0 | t = 0.00s</div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         MAIN WORKSPACE: LEFT VISUALIZATIONS + RIGHT THEORY DASHBOARD
+         ====================================================================== -->
+    <div class="workspace">
+      <!-- LEFT COLUMN: LIVE ROUTER CANVAS + DTMC STATE MACHINE + EXP(λ) HISTOGRAM -->
+      <div class="left-column">
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span>Live Router Queue &amp; Poisson Stream Visualizer</span>
+              <span class="badge" id="badgeTopology">Thm 12.13: Poisson Merging</span>
+            </div>
+            <span class="badge green" id="badgeCurrentState">Current State: S₀ (0 pkts)</span>
+          </div>
+          <div class="canvas-wrapper">
+            <canvas id="simCanvas" height="270"></canvas>
+          </div>
+          <div class="event-log" id="eventLog" aria-live="polite">
+            <div class="log-entry"><span class="tick">[t=0.00s]</span> System initialized in state S₀. Invariants verified.</div>
+          </div>
+        </div>
+
+        <div class="sub-grid-left">
+          <!-- DTMC State Machine Diagram -->
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span>DTMC State Transition Diagram</span>
+                <span class="badge">Ch. 24</span>
+              </div>
+              <span class="badge amber" id="badgeLastTransition">Init → S₀</span>
+            </div>
+            <div class="canvas-wrapper">
+              <canvas id="dtmcCanvas" height="245"></canvas>
+            </div>
+          </div>
+
+          <!-- Inter-Arrival Exponential Tail & Memoryless Property -->
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span>Inter-Arrival Exp(λ) &amp; Memoryless Tail</span>
+                <span class="badge">Ch. 12</span>
+              </div>
+              <span class="badge" id="badgePoissonCount">N(t) = 0</span>
+            </div>
+            <div class="canvas-wrapper">
+              <canvas id="expCanvas" height="245"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: TRANSITION MATRIX P, STATIONARY DIST π, LITTLE'S LAW & INVARIANTS -->
+      <div class="right-column">
+        <!-- Dynamic Transition Probability Matrix P -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span>Transition Probability Matrix P (pᵢⱼ = P(Xₙ₊₁=j | Xₙ=i))</span>
+              <span class="badge">Def 24.2</span>
+            </div>
+            <span class="badge" id="badgeDelta">Δt = 0.05s</span>
+          </div>
+          <div class="matrix-container">
+            <table class="matrix-table" id="matrixTable" aria-label="DTMC Transition Probability Matrix">
+              <!-- Populated dynamically by JS -->
+            </table>
+          </div>
+        </div>
+
+        <!-- Stationary Distribution π vs Empirical Time-Average -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span>Stationary Distribution (πP = π) vs. Empirical Time-Avg</span>
+              <span class="badge">Thm 24.9</span>
+            </div>
+            <span class="badge green" id="badgeTVD">L1 Error: 0.000</span>
+          </div>
+          <div class="canvas-wrapper">
+            <canvas id="distCanvas" height="190"></canvas>
+          </div>
+        </div>
+
+        <!-- Little's Law & Queueing Metrics -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span>Queueing Theory &amp; Little's Law Metrics</span>
+              <span class="badge">L = λ_eff · W</span>
+            </div>
+            <span class="badge" id="badgeStability">Ergodic / Stable (ρ &lt; 1)</span>
+          </div>
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="metric-label">Offered Load (ρ = λ/μ)</span>
+              <span class="metric-value" id="metRho">0.80</span>
+              <span class="metric-sub" id="metRhoSub">p_arr / p_srv = 0.80</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Drop Probability (π_K)</span>
+              <span class="metric-value" id="metDropProb">8.2%</span>
+              <span class="metric-sub" id="metDropEmp">Emp: 0.0% (0 drops)</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Mean System Size (L)</span>
+              <span class="metric-value" id="metL">1.85 pkts</span>
+              <span class="metric-sub" id="metLEmp">Emp L: 0.00 pkts</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Mean Queue Length (L_q)</span>
+              <span class="metric-value" id="metLq">1.12 pkts</span>
+              <span class="metric-sub">Excludes packet in service</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Mean Response Time (W)</span>
+              <span class="metric-value" id="metW">0.50 s</span>
+              <span class="metric-sub">W = L / (λ · (1 - π_K))</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">Mean Wait Time (W_q)</span>
+              <span class="metric-value" id="metWq">0.30 s</span>
+              <span class="metric-sub">W_q = L_q / λ_eff</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- MCS Chapter 6 State Machine Invariant Checker -->
+        <div class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span>State Machine Invariant Checker (MCS Ch. 6)</span>
+              <span class="badge green" id="badgeInvariantAll">ALL INVARIANTS PRESERVED</span>
+            </div>
+          </div>
+          <div class="invariants-list">
+            <div class="invariant-item" id="inv1Box">
+              <div>
+                <span class="inv-name">1. Buffer Capacity Safety Invariant</span>
+                <span class="inv-formula" id="inv1Formula">0 ≤ Queue_Length (0) ≤ K (5)</span>
+              </div>
+              <span class="inv-status" id="inv1Status">✓ HOLDS</span>
+            </div>
+            <div class="invariant-item" id="inv2Box">
+              <div>
+                <span class="inv-name">2. Packet Conservation Invariant</span>
+                <span class="inv-formula" id="inv2Formula">Arrivals (0) = Served (0) + InSystem (0) + Dropped (0)</span>
+              </div>
+              <span class="inv-status" id="inv2Status">✓ HOLDS</span>
+            </div>
+            <div class="invariant-item" id="inv3Box">
+              <div>
+                <span class="inv-name">3. Stochastic Row-Sum &amp; Stationary Invariant</span>
+                <span class="inv-formula" id="inv3Formula">∀i: Σⱼ Pᵢⱼ = 1.000 &amp; Σᵢ πᵢ = 1.000</span>
+              </div>
+              <span class="inv-status" id="inv3Status">✓ HOLDS</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    PacketFlow: Discrete-Time Markov Chain &amp; Poisson Router Queue Lab &bull; Created by <strong>Simran Singh</strong> &bull; Computer Science Probability &amp; Formal Methods Interactive Module
+  </footer>
+
+  <!-- ========================================================================
+       EMBEDDED JAVASCRIPT ENGINE (MATHEMATICAL SOLVER + SIMULATION + CANVASES)
+       ======================================================================== -->
+  <script>
+    (function () {
+      "use strict";
+
+      /* ======================================================================
+         1. CORE SIMULATION & MATHEMATICAL STATE
+         ====================================================================== */
+      const DELTA_T = 0.05; // Discrete time-slot step δ = 0.05 seconds (20 ticks/sec at 1x)
+
+      const state = {
+        mode: "merge", // "merge" (Thm 12.13) or "split" (Thm 12.14)
+        lambda1: 2.2,  // Stream A rate (or main rate in split mode)
+        lambda2: 1.8,  // Stream B rate (or split probability p in split mode: p = lambda2 / 6.0)
+        splitProb: 0.7, // Probability p routed to Primary Fast Server in split mode
+        mu: 5.0,       // Primary Router Service Rate μ
+        K: 5,          // Max packets in system (states S0..SK)
+        speed: 1.0,    // Playback speed multiplier
+        running: true,
+
+        // Discrete-Time Markov Chain (DTMC) Runtime Counters
+        ticks: 0,
+        simTime: 0,
+        currentState: 0, // Current packets in primary router system (0..K)
+        prevState: 0,
+        lastTransitionLabel: "Init → S₀",
+
+        // Empirical Counters (for Invariants & Empirical Distribution)
+        stateVisits: [1, 0, 0, 0, 0, 0, 0], // Count of ticks spent in each state i
+        totalArrivalsPrimary: 0,
+        totalServedPrimary: 0,
+        totalDroppedPrimary: 0,
+        totalBypassedSplit: 0, // Packets routed to Deep-Inspection Server in split mode
+
+        // Inter-arrival tracking for Exp(λ) & Memoryless Property
+        timeSinceLastArrival: 0,
+        interArrivalSamples: [], // Recorded Δt between consecutive arrivals into primary router
+        recentArrivalsWindow: [], // Timestamps of arrivals in last 5 seconds
+
+        // Visual Animated Particles on Main Canvas
+        particles: [],
+        logs: []
+      };
+
+      /* ======================================================================
+         2. MATHEMATICAL MODEL HELPERS (DTMC P-MATRIX, STATIONARY π, LITTLE'S LAW)
+         ====================================================================== */
+
+      /**
+       * Computes effective arrival rate λ_eff entering the primary router buffer
+       * based on Poisson Merging (Thm 12.13) or Poisson Splitting (Thm 12.14).
+       */
+      function getEffectiveArrivalRate() {
+        if (state.mode === "merge") {
+          // Theorem 12.13: Merging independent Poisson(λ1) and Poisson(λ2) yields Poisson(λ1 + λ2)
+          return state.lambda1 + state.lambda2;
+        } else {
+          // Theorem 12.14: Splitting Poisson(λ1) with probability p yields Poisson(p * λ1)
+          return state.lambda1 * state.splitProb;
+        }
+      }
+
+      /**
+       * Computes Bernoulli step probabilities p_arr = λ_eff * δ and p_srv = μ * δ.
+       * Clamped safely below 0.95 to keep discrete-time approximation well-behaved.
+       */
+      function getStepProbabilities() {
+        const lambdaEff = getEffectiveArrivalRate();
+        const pArr = Math.min(0.92, Math.max(0, lambdaEff * DELTA_T));
+        const pSrv = Math.min(0.92, Math.max(0, state.mu * DELTA_T));
+        return { lambdaEff, pArr, pSrv };
+      }
+
+      /**
+       * Constructs the (K+1) x (K+1) Transition Probability Matrix P for the
+       * discrete-time birth-death router buffer where in each slot δ:
+       *  - A packet arrives with probability p_arr = λ_eff * δ
+       *  - If system is non-empty (i >= 1), a packet finishes service with probability p_srv = μ * δ
+       *  - Simultaneous arrival & departure leaves queue length unchanged (p_arr * p_srv)
+       *  - At boundary i = K, an arrival when no departure occurs is dropped (stays in K)
+       */
+      function buildTransitionMatrix() {
+        const K = state.K;
+        const size = K + 1;
+        const { pArr, pSrv } = getStepProbabilities();
+        const P = Array.from({ length: size }, () => Array(size).fill(0));
+
+        for (let i = 0; i < size; i++) {
+          if (i === 0) {
+            // Empty system: cannot depart
+            P[0][0] = 1 - pArr;
+            P[0][1] = pArr;
+          } else if (i === K) {
+            // Full system: arrival without departure is dropped -> stays at K
+            const pDown = (1 - pArr) * pSrv;
+            P[K][K - 1] = pDown;
+            P[K][K] = 1 - pDown;
+          } else {
+            // Interior state 1 <= i <= K-1
+            const pUp = pArr * (1 - pSrv);
+            const pDown = (1 - pArr) * pSrv;
+            const pSame = pArr * pSrv + (1 - pArr) * (1 - pSrv);
+            P[i][i - 1] = pDown;
+            P[i][i] = pSame;
+            P[i][i + 1] = pUp;
+          }
+        }
+        return P;
+      }
+
+      /**
+       * Solves for the exact Stationary Distribution π satisfying π * P = π and Σ π_i = 1
+       * using detailed balance equations for this birth-death DTMC:
+       *   π_i * P_{i, i+1} = π_{i+1} * P_{i+1, i}
+       */
+      function solveStationaryDistribution(P) {
+        const K = state.K;
+        const size = K + 1;
+        const pi = Array(size).fill(0);
+        pi[0] = 1.0;
+
+        for (let i = 0; i < K; i++) {
+          const pUp = P[i][i + 1];
+          const pDown = P[i + 1][i];
+          if (pDown > 1e-12) {
+            pi[i + 1] = pi[i] * (pUp / pDown);
+          } else {
+            pi[i + 1] = pi[i];
+          }
+        }
+
+        const sum = pi.reduce((acc, val) => acc + val, 0);
+        return pi.map((val) => val / sum);
+      }
+
+      /**
+       * Computes Little's Law & Queueing Metrics from Stationary Distribution π
+       */
+      function computeQueueMetrics(pi) {
+        const K = state.K;
+        const { lambdaEff, pArr, pSrv } = getStepProbabilities();
+        const rho = state.mu > 0 ? lambdaEff / state.mu : 0;
+
+        // Theoretical probability a new arrival is dropped:
+        // In our slotted model, an arrival in state K is dropped if no departure occurs simultaneously
+        const dropProb = pi[K] * (1 - pSrv);
+
+        // Expected number of packets in system L = Σ i * π_i
+        let L = 0;
+        // Expected number in waiting queue (excluding the 1 in server) L_q = Σ_{i>=1} (i - 1) * π_i
+        let Lq = 0;
+        for (let i = 0; i <= K; i++) {
+          L += i * pi[i];
+          if (i >= 1) {
+            Lq += (i - 1) * pi[i];
+          }
+        }
+
+        // Effective throughput entering system: λ_accepted = λ_eff * (1 - dropProb)
+        const lambdaAccepted = lambdaEff * (1 - dropProb);
+        const W = lambdaAccepted > 1e-9 ? L / lambdaAccepted : 0;
+        const Wq = lambdaAccepted > 1e-9 ? Lq / lambdaAccepted : 0;
+
+        // Empirical time-average distribution
+        const totalVisits = state.stateVisits.slice(0, K + 1).reduce((a, b) => a + b, 0) || 1;
+        const empPi = Array.from({ length: K + 1 }, (_, i) => state.stateVisits[i] / totalVisits);
+        const empL = empPi.reduce((acc, p, i) => acc + i * p, 0);
+        const empDropRate =
+          state.totalArrivalsPrimary > 0
+            ? state.totalDroppedPrimary / state.totalArrivalsPrimary
+            : 0;
+
+        // Total Variation / L1 Distance between theoretical π and empirical distribution
+        let l1Error = 0;
+        for (let i = 0; i <= K; i++) {
+          l1Error += Math.abs(pi[i] - empPi[i]);
+        }
+
+        return {
+          rho,
+          pArr,
+          pSrv,
+          dropProb,
+          L,
+          Lq,
+          W,
+          Wq,
+          empPi,
+          empL,
+          empDropRate,
+          l1Error
+        };
+      }
+
+      /* ======================================================================
+         3. DISCRETE-TIME MARKOV CHAIN STEP ENGINE
+         ====================================================================== */
+
+      function addLog(htmlText) {
+        state.logs.unshift(htmlText);
+        if (state.logs.length > 18) state.logs.pop();
+        const logContainer = document.getElementById("eventLog");
+        logContainer.innerHTML = state.logs.map((l) => `<div class="log-entry">${l}</div>`).join("");
+      }
+
+      function spawnPacketParticle(type, status) {
+        // type: "streamA" | "streamB" | "splitPrimary" | "splitInspect"
+        // status: "accepted" | "dropped" | "inspect"
+        state.particles.push({
+          type,
+          status,
+          progress: 0,
+          yOffset: (Math.random() - 0.5) * 14,
+          id: Math.random().toString(36).slice(2, 6).toUpperCase()
+        });
+      }
+
+      /**
+       * Executes a single discrete-time Markov chain step of duration Δt = δ.
+       */
+      function stepSimulationTick() {
+        state.ticks += 1;
+        state.simTime += DELTA_T;
+        state.timeSinceLastArrival += DELTA_T;
+
+        const { pArr, pSrv } = getStepProbabilities();
+        const prev = state.currentState;
+        state.prevState = prev;
+
+        // 1. Determine Arrivals
+        let arrivedPrimary = false;
+        let arrivalSource = "streamA";
+
+        if (state.mode === "merge") {
+          // Two independent Poisson streams merging (Theorem 12.13)
+          const totalLambda = state.lambda1 + state.lambda2;
+          if (Math.random() < pArr) {
+            arrivedPrimary = true;
+            const probA = totalLambda > 0 ? state.lambda1 / totalLambda : 0.5;
+            arrivalSource = Math.random() < probA ? "streamA" : "streamB";
+          }
+        } else {
+          // Poisson Splitting (Theorem 12.14): Main stream arrives with p_main = λ1 * δ
+          const pMain = Math.min(0.95, state.lambda1 * DELTA_T);
+          if (Math.random() < pMain) {
+            if (Math.random() < state.splitProb) {
+              arrivedPrimary = true;
+              arrivalSource = "splitPrimary";
+            } else {
+              state.totalBypassedSplit += 1;
+              spawnPacketParticle("splitInspect", "inspect");
+            }
+          }
+        }
+
+        // 2. Determine Service Completion (if buffer had at least 1 packet)
+        let departedPrimary = false;
+        if (prev >= 1 && Math.random() < pSrv) {
+          departedPrimary = true;
+          state.totalServedPrimary += 1;
+        }
+
+        // 3. Apply DTMC State Transition & Check Buffer Capacity
+        let next = prev - (departedPrimary ? 1 : 0);
+        let droppedThisTick = false;
+
+        if (arrivedPrimary) {
+          state.totalArrivalsPrimary += 1;
+          state.interArrivalSamples.push(state.timeSinceLastArrival);
+          if (state.interArrivalSamples.length > 400) state.interArrivalSamples.shift();
+          state.timeSinceLastArrival = 0;
+          state.recentArrivalsWindow.push(state.simTime);
+
+          if (next < state.K) {
+            next += 1;
+            spawnPacketParticle(arrivalSource, "accepted");
+          } else {
+            // Buffer full (at K): packet dropped!
+            droppedThisTick = true;
+            state.totalDroppedPrimary += 1;
+            spawnPacketParticle(arrivalSource, "dropped");
+          }
+        }
+
+        // Prune arrivals older than 5s for Poisson(λt) window counter
+        while (
+          state.recentArrivalsWindow.length > 0 &&
+          state.simTime - state.recentArrivalsWindow[0] > 5.0
+        ) {
+          state.recentArrivalsWindow.shift();
+        }
+
+        state.currentState = next;
+        state.stateVisits[next] = (state.stateVisits[next] || 0) + 1;
+        state.lastTransitionLabel = `S${prev} → S${next}`;
+
+        // Log significant events
+        if (droppedThisTick) {
+          addLog(
+            `<span class="tick">[t=${state.simTime.toFixed(2)}s]</span> <span class="drop">DROP!</span> Buffer full at S${state.K}. Transition S${prev} → S${next}.`
+          );
+        } else if (arrivedPrimary && departedPrimary) {
+          addLog(
+            `<span class="tick">[t=${state.simTime.toFixed(2)}s]</span> <span class="arr">+1 Arrival</span> &amp; <span class="srv">-1 Served</span> simultaneously → Self-loop S${prev} → S${next}.`
+          );
+        } else if (arrivedPrimary) {
+          addLog(
+            `<span class="tick">[t=${state.simTime.toFixed(2)}s]</span> <span class="arr">+1 Packet</span> (${arrivalSource === "streamB" ? "API" : "Web"}) queued → S${prev} → S${next}.`
+          );
+        } else if (departedPrimary) {
+          addLog(
+            `<span class="tick">[t=${state.simTime.toFixed(2)}s]</span> <span class="srv">-1 Packet</span> transmitted → S${prev} → S${next}.`
+          );
+        }
+      }
+
+      function resetSimulation() {
+        state.ticks = 0;
+        state.simTime = 0;
+        state.currentState = 0;
+        state.prevState = 0;
+        state.lastTransitionLabel = "Init → S₀";
+        state.stateVisits = Array(7).fill(0);
+        state.stateVisits[0] = 1;
+        state.totalArrivalsPrimary = 0;
+        state.totalServedPrimary = 0;
+        state.totalDroppedPrimary = 0;
+        state.totalBypassedSplit = 0;
+        state.timeSinceLastArrival = 0;
+        state.interArrivalSamples = [];
+        state.recentArrivalsWindow = [];
+        state.particles = [];
+        state.logs = [];
+        addLog(`<span class="tick">[t=0.00s]</span> Simulation reset to S₀. Ready.`);
+        updateAllUI();
+      }
+
+      /* ======================================================================
+         4. DOM & UI DASHBOARD UPDATER
+         ====================================================================== */
+
+      function updateMatrixTable(P) {
+        const table = document.getElementById("matrixTable");
+        const K = state.K;
+        let html = "<thead><tr><th>From \\ To</th>";
+        for (let j = 0; j <= K; j++) {
+          html += `<th>S<sub>${j}</sub></th>`;
+        }
+        html += "</tr></thead><tbody>";
+
+        for (let i = 0; i <= K; i++) {
+          const isCurrentRow = i === state.currentState;
+          html += `<tr class="${isCurrentRow ? "active-row" : ""}">`;
+          html += `<th>S<sub>${i}</sub></th>`;
+          for (let j = 0; j <= K; j++) {
+            const val = P[i][j];
+            const isLastTrans = i === state.prevState && j === state.currentState;
+            // Subtle cyan heat tint proportional to transition probability
+            const alpha = val > 0 ? Math.min(0.32, val * 0.42) : 0;
+            const bg = val > 0 ? `rgba(6, 182, 212, ${alpha.toFixed(3)})` : "transparent";
+            const color = val > 0 ? "#f8fafc" : "#475569";
+            html += `<td class="${isLastTrans ? "active-cell" : ""}" style="background:${bg};color:${color}">${val.toFixed(3)}</td>`;
+          }
+          html += "</tr>";
+        }
+        html += "</tbody>";
+        table.innerHTML = html;
+      }
+
+      function updateAllUI() {
+        const P = buildTransitionMatrix();
+        const pi = solveStationaryDistribution(P);
+        const metrics = computeQueueMetrics(pi);
+
+        // Update Top Badges & Hints
+        document.getElementById("badgeCurrentState").textContent =
+          `Current State: S${state.currentState} (${state.currentState}/${state.K} pkts)`;
+        document.getElementById("badgeLastTransition").textContent = state.lastTransitionLabel;
+        document.getElementById("hintBernoulli").textContent =
+          `p_arr = ${metrics.pArr.toFixed(3)} | p_srv = ${metrics.pSrv.toFixed(3)} (δ=${DELTA_T}s)`;
+        document.getElementById("hintTickCounter").textContent =
+          `Discrete Ticks (n): ${state.ticks} | t = ${state.simTime.toFixed(2)}s`;
+        document.getElementById("badgePoissonCount").textContent =
+          `N(5s) = ${state.recentArrivalsWindow.length} (E = ${(metrics.lambdaEff * 5).toFixed(1)})`;
+
+        if (state.mode === "merge") {
+          document.getElementById("hintRate2").textContent =
+            `Merged λ = λ₁ + λ₂ = ${(state.lambda1 + state.lambda2).toFixed(1)} pkt/s`;
+        } else {
+          document.getElementById("hintRate2").textContent =
+            `Primary λ·p = ${(state.lambda1 * state.splitProb).toFixed(2)} | Inspect λ(1-p) = ${(state.lambda1 * (1 - state.splitProb)).toFixed(2)}`;
+        }
+
+        // Update Matrix Table
+        updateMatrixTable(P);
+
+        // Update Little's Law & Queueing Metrics
+        document.getElementById("metRho").textContent = metrics.rho.toFixed(2);
+        document.getElementById("metRhoSub").textContent =
+          `p_arr / p_srv = ${(metrics.pArr / (metrics.pSrv || 1)).toFixed(2)}`;
+
+        document.getElementById("metDropProb").textContent = `${(metrics.dropProb * 100).toFixed(1)}%`;
+        document.getElementById("metDropEmp").textContent =
+          `Emp: ${(metrics.empDropRate * 100).toFixed(1)}% (${state.totalDroppedPrimary} drops)`;
+
+        document.getElementById("metL").textContent = `${metrics.L.toFixed(2)} pkts`;
+        document.getElementById("metLEmp").textContent = `Emp L: ${metrics.empL.toFixed(2)} pkts`;
+
+        document.getElementById("metLq").textContent = `${metrics.Lq.toFixed(2)} pkts`;
+        document.getElementById("metW").textContent = `${metrics.W.toFixed(3)} s`;
+        document.getElementById("metWq").textContent = `${metrics.Wq.toFixed(3)} s`;
+
+        document.getElementById("badgeTVD").textContent = `L1 Error: ${metrics.l1Error.toFixed(3)}`;
+
+        const stabBadge = document.getElementById("badgeStability");
+        if (metrics.rho < 0.95) {
+          stabBadge.textContent = "Underloaded / Low Drop (ρ < 1)";
+          stabBadge.className = "badge green";
+        } else if (metrics.rho <= 1.05) {
+          stabBadge.textContent = "Critical Load (ρ ≈ 1)";
+          stabBadge.className = "badge amber";
+        } else {
+          stabBadge.textContent = "Overloaded / Heavy Drops (ρ > 1)";
+          stabBadge.className = "badge rose";
+        }
+
+        // Update MCS Ch. 6 State Machine Invariants
+        const inv1Holds = state.currentState >= 0 && state.currentState <= state.K;
+        const accountedPackets =
+          state.totalServedPrimary + state.currentState + state.totalDroppedPrimary;
+        const inv2Holds = state.totalArrivalsPrimary === accountedPackets;
+
+        // Verify row stochasticity of P and normalization of π
+        const rowSumsOk = P.every(
+          (row) => Math.abs(row.reduce((a, b) => a + b, 0) - 1.0) < 1e-6
+        );
+        const piSum = pi.reduce((a, b) => a + b, 0);
+        const inv3Holds = rowSumsOk && Math.abs(piSum - 1.0) < 1e-6;
+
+        document.getElementById("inv1Formula").textContent =
+          `0 ≤ Queue_Length (${state.currentState}) ≤ K (${state.K})`;
+        document.getElementById("inv1Status").textContent = inv1Holds ? "✓ HOLDS" : "✗ VIOLATED";
+
+        document.getElementById("inv2Formula").textContent =
+          `Arrivals (${state.totalArrivalsPrimary}) = Served (${state.totalServedPrimary}) + InSystem (${state.currentState}) + Dropped (${state.totalDroppedPrimary})`;
+        document.getElementById("inv2Status").textContent = inv2Holds ? "✓ HOLDS" : "✗ VIOLATED";
+
+        document.getElementById("inv3Formula").textContent =
+          `∀i: Σⱼ Pᵢⱼ = 1.000 & Σᵢ πᵢ = ${piSum.toFixed(3)}`;
+        document.getElementById("inv3Status").textContent = inv3Holds ? "✓ HOLDS" : "✗ VIOLATED";
+
+        // Render all 4 canvases
+        renderMainRouterCanvas();
+        renderDTMCCanvas(P);
+        renderExpHistogramCanvas(metrics.lambdaEff);
+        renderStationaryChartCanvas(pi, metrics.empPi);
+      }
+
+      /* ======================================================================
+         5. CANVAS RENDERING ENGINES (RESPONSIVE DPI-SCALED)
+         ====================================================================== */
+
+      function prepareCanvas(canvasId) {
+        const canvas = document.getElementById(canvasId);
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const width = Math.max(260, rect.width);
+        const height = parseInt(canvas.getAttribute("height"), 10) || 240;
+
+        if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+          canvas.width = Math.round(width * dpr);
+          canvas.height = Math.round(height * dpr);
+        }
+        const ctx = canvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        return { ctx, width, height };
+      }
+
+      /**
+       * Canvas 1: Live Network Router & Poisson Stream Topology Visualizer
+       */
+      function renderMainRouterCanvas() {
+        const { ctx, width, height } = prepareCanvas("simCanvas");
+
+        const midY = height * 0.5;
+        const sourceX = 75;
+        const junctionX = width * 0.34;
+        const bufferStartX = width * 0.48;
+        const bufferWidth = Math.min(210, width * 0.25);
+        const serverX = bufferStartX + bufferWidth + 46;
+
+        // Draw subtle grid lines
+        ctx.strokeStyle = "rgba(30, 45, 68, 0.45)";
+        ctx.lineWidth = 1;
+        for (let x = 20; x < width; x += 32) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, height);
+          ctx.stroke();
+        }
+
+        ctx.font = "600 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+
+        if (state.mode === "merge") {
+          // TWO STREAMS MERGING INTO JUNCTION (Theorem 12.13)
+          const topY = height * 0.28;
+          const botY = height * 0.72;
+
+          // Pipes
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(sourceX, topY);
+          ctx.lineTo(junctionX, midY);
+          ctx.moveTo(sourceX, botY);
+          ctx.lineTo(junctionX, midY);
+          ctx.lineTo(bufferStartX, midY);
+          ctx.stroke();
+
+          // Stream A Source Node
+          drawNodeBox(ctx, sourceX, topY, 96, 36, "#0f172a", "#06b6d4", `Web Stream λ₁=${state.lambda1.toFixed(1)}`);
+          // Stream B Source Node
+          drawNodeBox(ctx, sourceX, botY, 96, 36, "#0f172a", "#a855f7", `API Stream λ₂=${state.lambda2.toFixed(1)}`);
+
+          // Poisson Merge Node
+          ctx.fillStyle = "#0f172a";
+          ctx.strokeStyle = "#10b981";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(junctionX, midY, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#6ee7b7";
+          ctx.font = "700 11px monospace";
+          ctx.fillText("⊕", junctionX, midY + 4);
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "600 10px monospace";
+          ctx.fillText(`λ=${(state.lambda1 + state.lambda2).toFixed(1)}/s`, junctionX, midY - 29);
+        } else {
+          // ONE STREAM SPLITTING AT LOAD BALANCER (Theorem 12.14)
+          const inspectY = height * 0.80;
+
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.moveTo(sourceX, midY);
+          ctx.lineTo(junctionX, midY);
+          ctx.lineTo(bufferStartX, midY);
+          ctx.moveTo(junctionX, midY);
+          ctx.lineTo(bufferStartX + 40, inspectY);
+          ctx.stroke();
+
+          drawNodeBox(ctx, sourceX, midY, 96, 38, "#0f172a", "#06b6d4", `Ingress λ=${state.lambda1.toFixed(1)}`);
+
+          // Split Router Diamond/Circle
+          ctx.fillStyle = "#0f172a";
+          ctx.strokeStyle = "#f59e0b";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(junctionX, midY, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#fcd34d";
+          ctx.font = "700 11px monospace";
+          ctx.fillText("⑂", junctionX, midY + 4);
+
+          ctx.fillStyle = "#6ee7b7";
+          ctx.font = "600 10px monospace";
+          ctx.fillText(`p=${state.splitProb.toFixed(2)}`, (junctionX + bufferStartX) / 2, midY - 10);
+          ctx.fillStyle = "#c084fc";
+          ctx.fillText(`1-p=${(1 - state.splitProb).toFixed(2)}`, junctionX + 18, inspectY - 18);
+
+          // Deep-Inspection Secondary Server
+          drawNodeBox(
+            ctx,
+            bufferStartX + 75,
+            inspectY,
+            135,
+            34,
+            "#131126",
+            "#a855f7",
+            `Deep Inspect (${state.totalBypassedSplit})`
+          );
+        }
+
+        // FINITE-CAPACITY ROUTER BUFFER (Slots for 1..K-1 waiting, plus 1 in server)
+        const totalSlots = state.K;
+        const slotGap = 5;
+        const slotW = Math.max(18, (bufferWidth - (totalSlots - 1) * slotGap) / totalSlots);
+        const slotH = 44;
+
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "600 11px system-ui, sans-serif";
+        ctx.fillText(`Router Buffer & Server (K = ${state.K})`, bufferStartX + bufferWidth / 2 + 15, midY - 36);
+
+        // Draw Queue Slots (Right-to-left: rightmost slot is inside Server CPU)
+        for (let s = 0; s < totalSlots; s++) {
+          const isServerSlot = s === totalSlots - 1;
+          const sx = isServerSlot
+            ? serverX - slotW / 2
+            : bufferStartX + s * (slotW + slotGap);
+          const sy = midY - slotH / 2;
+
+          // Occupancy check: state.currentState packets fill from server slot backwards
+          const slotRankFromServer = totalSlots - 1 - s;
+          const occupied = slotRankFromServer < state.currentState;
+
+          ctx.fillStyle = occupied
+            ? isServerSlot
+              ? "rgba(245, 158, 11, 0.25)"
+              : "rgba(6, 182, 212, 0.25)"
+            : "rgba(15, 23, 42, 0.85)";
+          ctx.strokeStyle = occupied
+            ? isServerSlot
+              ? "#f59e0b"
+              : "#06b6d4"
+            : "#334155";
+          ctx.lineWidth = isServerSlot ? 2 : 1.5;
+
+          roundRect(ctx, sx, sy, slotW, slotH, 6);
+          ctx.fill();
+          ctx.stroke();
+
+          if (occupied) {
+            // Draw packet block inside slot
+            ctx.fillStyle = isServerSlot ? "#f59e0b" : "#06b6d4";
+            roundRect(ctx, sx + 4, sy + 6, slotW - 8, slotH - 12, 4);
+            ctx.fill();
+          }
+
+          if (isServerSlot) {
+            ctx.fillStyle = "#fcd34d";
+            ctx.font = "700 10px monospace";
+            ctx.fillText(`CPU μ=${state.mu.toFixed(1)}`, sx + slotW / 2, sy + slotH + 15);
+          }
+        }
+
+        // Drop bin indicator below buffer
+        ctx.fillStyle = "#f43f5e";
+        ctx.font = "600 10px monospace";
+        ctx.fillText(
+          `Dropped (Full at S${state.K}): ${state.totalDroppedPrimary}`,
+          bufferStartX + bufferWidth / 2,
+          midY + 42
+        );
+
+        // Animate Flying Packet Particles
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.progress += 0.055 * Math.max(0.6, state.speed);
+
+          let px = sourceX;
+          let py = midY;
+
+          if (state.mode === "merge") {
+            const startY = p.type === "streamA" ? height * 0.28 : height * 0.72;
+            if (p.progress < 0.5) {
+              const t = p.progress / 0.5;
+              px = sourceX + (junctionX - sourceX) * t;
+              py = startY + (midY - startY) * t;
+            } else {
+              const t = (p.progress - 0.5) / 0.5;
+              px = junctionX + (bufferStartX - junctionX) * t;
+              py = p.status === "dropped" ? midY + t * t * 48 : midY;
+            }
+          } else {
+            if (p.progress < 0.45) {
+              const t = p.progress / 0.45;
+              px = sourceX + (junctionX - sourceX) * t;
+              py = midY;
+            } else {
+              const t = (p.progress - 0.45) / 0.55;
+              if (p.status === "inspect") {
+                px = junctionX + (bufferStartX + 40 - junctionX) * t;
+                py = midY + (height * 0.80 - midY) * t;
+              } else {
+                px = junctionX + (bufferStartX - junctionX) * t;
+                py = p.status === "dropped" ? midY + t * t * 48 : midY;
+              }
+            }
+          }
+
+          ctx.fillStyle =
+            p.status === "dropped"
+              ? "#f43f5e"
+              : p.type === "streamB" || p.status === "inspect"
+              ? "#c084fc"
+              : "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(px, py, 5, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (p.progress >= 1) {
+            state.particles.splice(i, 1);
+          }
+        }
+      }
+
+      /**
+       * Canvas 2: Discrete-Time Markov Chain (DTMC) State Machine Diagram
+       */
+      function renderDTMCCanvas(P) {
+        const { ctx, width, height } = prepareCanvas("dtmcCanvas");
+        const K = state.K;
+        const count = K + 1;
+        const marginX = 36;
+        const usableW = width - marginX * 2;
+        const stepX = usableW / Math.max(1, count - 1);
+        const cy = height * 0.56;
+        const radius = Math.min(20, stepX * 0.34);
+
+        // Draw Forward (i -> i+1) and Backward (i+1 -> i) Arcs
+        for (let i = 0; i < K; i++) {
+          const x1 = marginX + i * stepX;
+          const x2 = marginX + (i + 1) * stepX;
+          const midX = (x1 + x2) / 2;
+
+          // Forward arc (top)
+          const isFwdActive = state.prevState === i && state.currentState === i + 1;
+          ctx.strokeStyle = isFwdActive ? "#10b981" : "rgba(6, 182, 212, 0.45)";
+          ctx.lineWidth = isFwdActive ? 2.5 : 1.3;
+          ctx.beginPath();
+          ctx.moveTo(x1 + radius * 0.7, cy - radius * 0.7);
+          ctx.quadraticCurveTo(midX, cy - radius * 2.2, x2 - radius * 0.7, cy - radius * 0.7);
+          ctx.stroke();
+
+          // Probability label on forward arc
+          ctx.fillStyle = isFwdActive ? "#6ee7b7" : "#64748b";
+          ctx.font = "600 9px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(P[i][i + 1].toFixed(2), midX, cy - radius * 1.65);
+
+          // Backward arc (bottom)
+          const isBackActive = state.prevState === i + 1 && state.currentState === i;
+          ctx.strokeStyle = isBackActive ? "#f59e0b" : "rgba(148, 163, 184, 0.35)";
+          ctx.lineWidth = isBackActive ? 2.5 : 1.3;
+          ctx.beginPath();
+          ctx.moveTo(x2 - radius * 0.7, cy + radius * 0.7);
+          ctx.quadraticCurveTo(midX, cy + radius * 2.2, x1 + radius * 0.7, cy + radius * 0.7);
+          ctx.stroke();
+
+          ctx.fillStyle = isBackActive ? "#fcd34d" : "#64748b";
+          ctx.fillText(P[i + 1][i].toFixed(2), midX, cy + radius * 2.15);
+        }
+
+        // Draw States S0..SK and Self-Loops
+        for (let i = 0; i <= K; i++) {
+          const cx = marginX + i * stepX;
+          const isCurrent = i === state.currentState;
+          const isSelfLoopActive = state.prevState === i && state.currentState === i;
+
+          // Self-loop above node
+          ctx.strokeStyle = isSelfLoopActive ? "#38bdf8" : "rgba(100, 116, 139, 0.45)";
+          ctx.lineWidth = isSelfLoopActive ? 2.2 : 1.1;
+          ctx.beginPath();
+          ctx.arc(cx, cy - radius - 8, 9, 0.2 * Math.PI, 0.8 * Math.PI, true);
+          ctx.stroke();
+
+          ctx.fillStyle = isSelfLoopActive ? "#7dd3fc" : "#64748b";
+          ctx.font = "600 8.5px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(P[i][i].toFixed(2), cx, cy - radius - 20);
+
+          // State Circle
+          ctx.fillStyle = isCurrent ? "#06b6d4" : "#0f172a";
+          ctx.strokeStyle = isCurrent ? "#cffafe" : i === K ? "#f43f5e" : "#334155";
+          ctx.lineWidth = isCurrent ? 2.5 : 1.8;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isCurrent ? "#041019" : "#f8fafc";
+          ctx.font = "700 11px monospace";
+          ctx.fillText(`S${i}`, cx, cy + 4);
+        }
+
+        // Legend at bottom
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "500 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Top arcs: Arrival (+1) | Bottom arcs: Departure (-1) | Loops: Pᵢᵢ", width / 2, height - 10);
+      }
+
+      /**
+       * Canvas 3: Inter-Arrival Time Histogram vs Theoretical Exp(λ) PDF
+       */
+      function renderExpHistogramCanvas(lambdaEff) {
+        const { ctx, width, height } = prepareCanvas("expCanvas");
+        const padL = 34;
+        const padR = 14;
+        const padT = 22;
+        const padB = 28;
+        const plotW = width - padL - padR;
+        const plotH = height - padT - padB;
+
+        const maxTime = Math.max(1.5, 4.0 / Math.max(0.5, lambdaEff));
+        const numBins = 10;
+        const binWidth = maxTime / numBins;
+        const bins = Array(numBins).fill(0);
+
+        for (const sample of state.interArrivalSamples) {
+          const idx = Math.min(numBins - 1, Math.floor(sample / binWidth));
+          bins[idx] += 1;
+        }
+
+        const totalSamples = state.interArrivalSamples.length;
+        const maxDensity = Math.max(lambdaEff * 1.1, 1.0);
+
+        // Axes
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(padL, padT);
+        ctx.lineTo(padL, padT + plotH);
+        ctx.lineTo(padL + plotW, padT + plotH);
+        ctx.stroke();
+
+        // Empirical Histogram Bars (scaled to density)
+        if (totalSamples > 0) {
+          const barW = plotW / numBins;
+          for (let b = 0; b < numBins; b++) {
+            const density = bins[b] / (totalSamples * binWidth);
+            const barH = Math.min(plotH, (density / maxDensity) * plotH);
+            ctx.fillStyle = "rgba(6, 182, 212, 0.35)";
+            ctx.strokeStyle = "#06b6d4";
+            ctx.lineWidth = 1;
+            ctx.fillRect(padL + b * barW + 2, padT + plotH - barH, barW - 4, barH);
+            ctx.strokeRect(padL + b * barW + 2, padT + plotH - barH, barW - 4, barH);
+          }
+        }
+
+        // Theoretical Exponential PDF curve: f(t) = λ * e^(-λt)
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        for (let px = 0; px <= plotW; px += 4) {
+          const t = (px / plotW) * maxTime;
+          const pdf = lambdaEff * Math.exp(-lambdaEff * t);
+          const py = padT + plotH - Math.min(plotH, (pdf / maxDensity) * plotH);
+          if (px === 0) ctx.moveTo(padL + px, py);
+          else ctx.lineTo(padL + px, py);
+        }
+        ctx.stroke();
+
+        // Labels & Memoryless Age Indicator
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "500 10px monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(`f(t)=λe^(-λt) | E[T]=1/λ=${(1 / Math.max(0.1, lambdaEff)).toFixed(2)}s`, padL + 4, 14);
+
+        ctx.fillStyle = "#6ee7b7";
+        ctx.textAlign = "right";
+        ctx.fillText(`Current Age s=${state.timeSinceLastArrival.toFixed(2)}s`, width - padR, 14);
+
+        ctx.fillStyle = "#64748b";
+        ctx.textAlign = "center";
+        ctx.fillText(`Inter-arrival Δt (0s to ${maxTime.toFixed(1)}s) | n=${totalSamples}`, padL + plotW / 2, height - 7);
+      }
+
+      /**
+       * Canvas 4: Stationary Distribution π vs Empirical Time-Average Bar Chart
+       */
+      function renderStationaryChartCanvas(pi, empPi) {
+        const { ctx, width, height } = prepareCanvas("distCanvas");
+        const K = state.K;
+        const count = K + 1;
+        const padL = 36;
+        const padR = 16;
+        const padT = 24;
+        const padB = 26;
+        const plotW = width - padL - padR;
+        const plotH = height - padT - padB;
+
+        const maxProb = Math.max(
+          0.4,
+          ...pi,
+          ...empPi
+        );
+
+        // Horizontal grid lines
+        ctx.strokeStyle = "rgba(51, 65, 85, 0.5)";
+        ctx.lineWidth = 1;
+        for (let g = 0; g <= 2; g++) {
+          const y = padT + (plotH * g) / 2;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(padL + plotW, y);
+          ctx.stroke();
+
+          ctx.fillStyle = "#64748b";
+          ctx.font = "500 9px monospace";
+          ctx.textAlign = "right";
+          const val = maxProb * (1 - g / 2);
+          ctx.fillText(val.toFixed(2), padL - 5, y + 3);
+        }
+
+        const groupW = plotW / count;
+        const barW = Math.min(24, groupW * 0.34);
+
+        for (let i = 0; i < count; i++) {
+          const centerX = padL + groupW * (i + 0.5);
+
+          // Theoretical π_i bar (Indigo/Cyan)
+          const hTheo = (pi[i] / maxProb) * plotH;
+          ctx.fillStyle = "#06b6d4";
+          ctx.fillRect(centerX - barW - 2, padT + plotH - hTheo, barW, hTheo);
+
+          // Empirical Time-Average bar (Emerald)
+          const hEmp = (empPi[i] / maxProb) * plotH;
+          ctx.fillStyle = "#10b981";
+          ctx.fillRect(centerX + 2, padT + plotH - hEmp, barW, hEmp);
+
+          // X-axis state label
+          ctx.fillStyle = i === state.currentState ? "#fcd34d" : "#cbd5e1";
+          ctx.font = "700 10px monospace";
+          ctx.textAlign = "center";
+          ctx.fillText(`S${i}`, centerX, height - 8);
+        }
+
+        // Legend
+        ctx.font = "600 10px system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#06b6d4";
+        ctx.fillRect(padL, 7, 10, 10);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillText("Theoretical πᵢ (πP = π)", padL + 15, 16);
+
+        ctx.fillStyle = "#10b981";
+        ctx.fillRect(padL + 155, 7, 10, 10);
+        ctx.fillStyle = "#cbd5e1";
+        ctx.fillText("Empirical Time-Average", padL + 170, 16);
+      }
+
+      /* Canvas Drawing Utilities */
+      function roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      function drawNodeBox(ctx, cx, cy, w, h, fill, stroke, label) {
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.6;
+        roundRect(ctx, cx - w / 2, cy - h / 2, w, h, 7);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "600 10px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(label, cx, cy + 3.5);
+      }
+
+      /* ======================================================================
+         6. EVENT LISTENERS, PRESETS & ANIMATION LOOP
+         ====================================================================== */
+
+      function setTopologyMode(mode) {
+        state.mode = mode;
+        const btnMerge = document.getElementById("btnModeMerge");
+        const btnSplit = document.getElementById("btnModeSplit");
+        const badgeTop = document.getElementById("badgeTopology");
+
+        if (mode === "merge") {
+          btnMerge.classList.add("active-mode");
+          btnSplit.classList.remove("active-mode");
+          badgeTop.textContent = "Thm 12.13: Poisson Merging";
+          document.getElementById("lblRate1").textContent = "Stream A Web Rate (λ₁)";
+          document.getElementById("lblRate2").textContent = "Stream B API Rate (λ₂)";
+          document.getElementById("sliderRate2").min = "0.0";
+          document.getElementById("sliderRate2").max = "6.0";
+          document.getElementById("sliderRate2").step = "0.2";
+          document.getElementById("sliderRate2").value = state.lambda2;
+          document.getElementById("valRate2").textContent = `${state.lambda2.toFixed(1)} pkt/s`;
+        } else {
+          btnSplit.classList.add("active-mode");
+          btnMerge.classList.remove("active-mode");
+          badgeTop.textContent = "Thm 12.14: Poisson Splitting";
+          document.getElementById("lblRate1").textContent = "Ingress Stream Rate (λ)";
+          document.getElementById("lblRate2").textContent = "Primary Route Prob (p)";
+          document.getElementById("sliderRate2").min = "0.1";
+          document.getElementById("sliderRate2").max = "0.9";
+          document.getElementById("sliderRate2").step = "0.05";
+          document.getElementById("sliderRate2").value = state.splitProb;
+          document.getElementById("valRate2").textContent = `p = ${state.splitProb.toFixed(2)}`;
+        }
+        updateAllUI();
+      }
+
+      function applyPreset(presetName) {
+        if (presetName === "balanced") {
+          setTopologyMode("merge");
+          state.lambda1 = 2.2;
+          state.lambda2 = 1.8;
+          state.mu = 5.2;
+          state.K = 5;
+          state.speed = 1.0;
+        } else if (presetName === "ddos") {
+          setTopologyMode("merge");
+          state.lambda1 = 4.6;
+          state.lambda2 = 4.4;
+          state.mu = 4.0;
+          state.K = 5;
+          state.speed = 1.4;
+        } else if (presetName === "split") {
+          state.lambda1 = 6.0;
+          state.splitProb = 0.65;
+          state.mu = 4.8;
+          state.K = 5;
+          state.speed = 1.0;
+          setTopologyMode("split");
+        } else if (presetName === "memoryless") {
+          setTopologyMode("merge");
+          state.lambda1 = 1.4;
+          state.lambda2 = 0.6;
+          state.mu = 3.0;
+          state.K = 4;
+          state.speed = 0.8;
+        }
+
+        // Sync sliders with preset values
+        document.getElementById("sliderRate1").value = state.lambda1;
+        document.getElementById("valRate1").textContent = `${state.lambda1.toFixed(1)} pkt/s`;
+
+        if (state.mode === "merge") {
+          document.getElementById("sliderRate2").value = state.lambda2;
+          document.getElementById("valRate2").textContent = `${state.lambda2.toFixed(1)} pkt/s`;
+        } else {
+          document.getElementById("sliderRate2").value = state.splitProb;
+          document.getElementById("valRate2").textContent = `p = ${state.splitProb.toFixed(2)}`;
+        }
+
+        document.getElementById("sliderMu").value = state.mu;
+        document.getElementById("valMu").textContent = `${state.mu.toFixed(1)} pkt/s`;
+
+        document.getElementById("sliderK").value = state.K;
+        document.getElementById("valK").textContent = `K = ${state.K} (S₀..S${state.K})`;
+
+        document.getElementById("sliderSpeed").value = state.speed;
+        document.getElementById("valSpeed").textContent = `${state.speed.toFixed(1)}x`;
+
+        resetSimulation();
+      }
+
+      // Bind Buttons
+      document.getElementById("btnTogglePlay").addEventListener("click", function () {
+        state.running = !state.running;
+        this.textContent = state.running ? "⏸ Pause Simulation" : "▶ Resume Simulation";
+      });
+
+      document.getElementById("btnStepTick").addEventListener("click", function () {
+        state.running = false;
+        document.getElementById("btnTogglePlay").textContent = "▶ Resume Simulation";
+        stepSimulationTick();
+        updateAllUI();
+      });
+
+      document.getElementById("btnReset").addEventListener("click", resetSimulation);
+
+      document.getElementById("btnModeMerge").addEventListener("click", () => setTopologyMode("merge"));
+      document.getElementById("btnModeSplit").addEventListener("click", () => setTopologyMode("split"));
+
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => applyPreset(btn.getAttribute("data-preset")));
+      });
+
+      // Bind Sliders
+      document.getElementById("sliderRate1").addEventListener("input", function () {
+        state.lambda1 = parseFloat(this.value);
+        document.getElementById("valRate1").textContent = `${state.lambda1.toFixed(1)} pkt/s`;
+        updateAllUI();
+      });
+
+      document.getElementById("sliderRate2").addEventListener("input", function () {
+        const val = parseFloat(this.value);
+        if (state.mode === "merge") {
+          state.lambda2 = val;
+          document.getElementById("valRate2").textContent = `${val.toFixed(1)} pkt/s`;
+        } else {
+          state.splitProb = val;
+          document.getElementById("valRate2").textContent = `p = ${val.toFixed(2)}`;
+        }
+        updateAllUI();
+      });
+
+      document.getElementById("sliderMu").addEventListener("input", function () {
+        state.mu = parseFloat(this.value);
+        document.getElementById("valMu").textContent = `${state.mu.toFixed(1)} pkt/s`;
+        updateAllUI();
+      });
+
+      document.getElementById("sliderK").addEventListener("input", function () {
+        state.K = parseInt(this.value, 10);
+        document.getElementById("valK").textContent = `K = ${state.K} (S₀..S${state.K})`;
+        if (state.currentState > state.K) {
+          state.currentState = state.K;
+        }
+        updateAllUI();
+      });
+
+      document.getElementById("sliderSpeed").addEventListener("input", function () {
+        state.speed = parseFloat(this.value);
+        document.getElementById("valSpeed").textContent = `${state.speed.toFixed(1)}x`;
+      });
+
+      window.addEventListener("resize", updateAllUI);
+
+      // Main Animation & Discrete-Time Step Scheduler
+      let lastFrameTime = performance.now();
+      let accumulatorMs = 0;
+
+      function mainLoop(now) {
+        const dtMs = Math.min(100, now - lastFrameTime);
+        lastFrameTime = now;
+
+        if (state.running) {
+          accumulatorMs += dtMs * state.speed;
+          const tickIntervalMs = DELTA_T * 1000; // 50ms per discrete slot at 1x speed
+          let stepped = false;
+
+          while (accumulatorMs >= tickIntervalMs) {
+            stepSimulationTick();
+            accumulatorMs -= tickIntervalMs;
+            stepped = true;
+          }
+
+          if (stepped) {
+            updateAllUI();
+          } else {
+            // Smooth 60fps particle movement between discrete ticks
+            renderMainRouterCanvas();
+          }
+        } else if (state.particles.length > 0) {
+          renderMainRouterCanvas();
+        }
+
+        requestAnimationFrame(mainLoop);
+      }
+
+      window.onload = function () {
+        updateAllUI();
+        requestAnimationFrame(mainLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
